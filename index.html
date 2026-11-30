@@ -265,7 +265,7 @@
       <button class="btn-tema" id="btnTema" onclick="alternarTema()" title="Trocar tema">☀️</button>
     </div>
     <div class="header-linha2">
-      <span style="font-size:9px; color:#a7f3d0; opacity:.8;">v161</span>
+      <span style="font-size:9px; color:#a7f3d0; opacity:.8;">v162</span>
       <div class="spacer"></div>
       <span id="backupPill" class="backup-pill"></span>
       <button class="btn-export" onclick="abrirMenuExcel()">⬇️ Excel</button>
@@ -415,7 +415,7 @@ window.__state = {
 const S = window.__state;
 window.S = S; // necessário para os campos de formulário (oninput="S...") funcionarem
 
-const APP_VERSAO = "v161"; // mudar junto com o número do cabeçalho a cada atualização
+const APP_VERSAO = "v162"; // mudar junto com o número do cabeçalho a cada atualização
 const TALHOES = ["A3A4", "B3B4", "C1C2", "C3C4", "D1", "D2", "D3", "D4"];
 const SETORES_ORIGEM_VERDE = [...TALHOES, "D1D2", "D3D4"]; // origem da carga verde: setores soltos (cargas antigas) e os pares atuais
 
@@ -1179,7 +1179,7 @@ function renderCargaCard(carga, linhasCalc, totalEstocado, totalCarregado, total
   const el = S._editLinha;
   const totalCoco = linhasCalc.reduce((s, l) => s + (Number(l.coco1) || 0), 0);
 
-  let html = `<div class="carga-card">
+  let html = `<div class="carga-card" id="carga-${carga.id}">
       <button class="carga-head" onclick="toggleCarga('${carga.id}')">
         <div class="left">
           <span>${aberto ? "▾" : "▸"}</span>
@@ -2593,8 +2593,32 @@ function calcDescascaDoDia(dia) {
     porRomaneio: Object.values(romMapa).map((r) => { const c = S.cargas.find((x) => x.id === r.cargaId); return { ...r, numero: c ? c.numero : null, arquivada: !!(c && c.status === "arquivada") }; })
       .sort((a, b) => (Number(a.numero) || 0) - (Number(b.numero) || 0)),
     semDados: bags.filter((b) => !(Number(b.coco1) > 0) || !(Number(b.estocado1) > 0)).length,
+    lista: bags.map((b) => { const c = S.cargas.find((x) => x.id === b.cargaId); return { ...b, numeroCarga: c ? c.numero : null, arquivada: !!(c && c.status === "arquivada") }; })
+      .sort((a, b) => (Number(a.numeroCarga) || 0) - (Number(b.numeroCarga) || 0) || (Number(a.idBag) || 0) - (Number(b.idBag) || 0)),
   };
 }
+// Toque num bag da "Descasca do dia": abre a carga dele (mesmo arquivada) e, se der pra editar,
+// já abre a edição do bag — pra achar e corrigir bag lançado com data ou carga errada.
+window.irParaBagDescasca = function (cargaId, bagId) {
+  const c = S.cargas.find((x) => x.id === cargaId);
+  if (!c) return;
+  if (c.status === "arquivada") S._verArquivadas = true;
+  S._openCarga = cargaId;
+  S._novaLinha = novaLinhaVazia();
+  if (c.status !== "arquivada") abrirEdicaoLinha(cargaId, bagId); else { S._editandoLinha = null; renderRomaneio(); }
+  setTimeout(() => { const el = document.getElementById("carga-" + cargaId); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80);
+};
+// Bag "solto": a carga dele não existe mais. Só dá pra apagar (com senha).
+window.apagarBagSolto = function (bagId) {
+  confirmarAcao("Apagar esse bag? Ele não está em nenhum romaneio (a carga dele foi apagada).", () => {
+    pedirSenha(() => {
+      marcarSalvando("romaneio");
+      S.bags = S.bags.filter((b) => b.id !== bagId);
+      deleteDoc(doc(db, "bags", bagId)).then(() => { if (navigator.onLine) setSaveStatus("romaneio", "saved"); }).catch((e) => tratarErroSalvamento("romaneio", e));
+      renderRomaneio();
+    });
+  });
+};
 const DIAS_CURTOS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 window.irDiaDescasca = function (delta) { S._descascaDia = somarDiasISO(S._descascaDia || todayISO(), delta); renderRomaneio(); };
 window.escolherDiaDescasca = function (v) { if (v) { S._descascaDia = v; renderRomaneio(); } };
@@ -2663,6 +2687,14 @@ function renderDescascaDiaHTML() {
       </tbody></table></div>
       <div style="font-size:12px; font-weight:700; margin:12px 0 4px;">Por romaneio</div>
       ${dd.porRomaneio.map((r) => `<div style="display:flex; justify-content:space-between; gap:8px; font-size:13px; padding:5px 0; border-bottom:1px dashed #e7e5e4;"><span><b>${r.numero !== null ? "Romaneio Nº " + esc(r.numero) : "Sem romaneio"}</b>${r.arquivada ? ' <span class="muted" style="font-size:11px;">(arquivado)</span>' : ""}</span><span>${r.bags} bag${r.bags > 1 ? "s" : ""} · ${fmt(r.cocos, 0)} cocos · <b>${fmt(r.kg, 0)} kg</b></span></div>`).join("")}
+      <div style="font-size:12px; font-weight:700; margin:12px 0 4px;">Bags deste dia (toque pra abrir)</div>
+      ${dd.lista.map((b) => {
+        const solto = b.numeroCarga === null;
+        return `<div ${solto ? "" : `onclick="irParaBagDescasca('${b.cargaId}','${b.id}')"`} style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:13px; padding:7px 8px; margin-bottom:4px; border-radius:8px; cursor:${solto ? "default" : "pointer"}; background:${solto ? "#fef2f2" : "#fafaf9"}; border:1px solid ${solto ? "#fecaca" : "#e7e5e4"};">
+          <span><b>BAG ${esc(b.idBag || "?")}</b> · ${solto ? `<b style="color:#dc2626;">sem romaneio</b>` : `Carga Nº ${esc(b.numeroCarga)}${b.arquivada ? " (arquivada)" : ""}`} · ${esc(b.talhao || "—")}</span>
+          <span style="white-space:nowrap;">${fmt(Number(b.coco1) || 0, 0)} · <b>${fmt(Number(b.estocado1) || 0, 0)} kg</b> ${solto ? `<button class="x-btn" onclick="event.stopPropagation(); apagarBagSolto('${b.id}')">✕</button>` : "›"}</span>
+        </div>`;
+      }).join("")}
       <div style="margin-top:10px;"><button class="btn ghost" style="width:auto; color:#128C7E; border:1px solid #128C7E;" onclick="compartilharDescascaDia()">📲 Enviar descasca do dia</button></div>`;
   }
   html += `<div style="font-size:12px; font-weight:700; margin:14px 0 6px;">Últimos 7 dias (toque num dia pra ver)</div>

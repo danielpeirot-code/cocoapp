@@ -265,7 +265,7 @@
       <button class="btn-tema" id="btnTema" onclick="alternarTema()" title="Trocar tema">☀️</button>
     </div>
     <div class="header-linha2">
-      <span style="font-size:9px; color:#a7f3d0; opacity:.8;">v163</span>
+      <span style="font-size:9px; color:#a7f3d0; opacity:.8;">v164</span>
       <div class="spacer"></div>
       <span id="backupPill" class="backup-pill"></span>
       <button class="btn-export" onclick="abrirMenuExcel()">⬇️ Excel</button>
@@ -417,7 +417,7 @@ window.__state = {
 const S = window.__state;
 window.S = S; // necessário para os campos de formulário (oninput="S...") funcionarem
 
-const APP_VERSAO = "v163"; // mudar junto com o número do cabeçalho a cada atualização
+const APP_VERSAO = "v164"; // mudar junto com o número do cabeçalho a cada atualização
 const TALHOES = ["A3A4", "B3B4", "C1C2", "C3C4", "D1", "D2", "D3", "D4"];
 const SETORES_ORIGEM_VERDE = [...TALHOES, "D1D2", "D3D4"]; // origem da carga verde: setores soltos (cargas antigas) e os pares atuais
 
@@ -7442,35 +7442,32 @@ function renderRendDescascaHTML() {
     </div>
     <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#78716c; margin-bottom:6px;">Lançar ${nomeDia} ${brDate(dia)} — frutos selecionados de cada um</div>`;
 
-  if (!nomes.length) {
-    html += `<div class="muted" style="font-size:12.5px; margin-bottom:8px;">Nenhum colaborador cadastrado. Coloca o nome abaixo ou cadastra em Configurações.</div>`;
-  }
-  nomes.forEach((nome, idx) => {
-    const k = nome.toLowerCase();
-    const digitado = Object.prototype.hasOwnProperty.call(S._rdValores, nome) ? S._rdValores[nome] : null;
-    const valor = digitado !== null ? digitado : (salvo[k] || "");
-    const q = Number(valor) || 0;
-    const pct = meta > 0 ? q / meta : 0;
-    const cor = !q ? "#a8a29e" : pct >= 1 ? "#16a34a" : pct >= 0.85 ? "#d97706" : "#dc2626";
-    const status = !q ? "—" : pct >= 1 ? `✅ ${fmtPct(pct)}` : `faltou ${fmt(meta - q, 0)}`;
-    html += `<div style="display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px dashed #e7e5e4;">
-      <span style="flex:1; min-width:0; font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(nome)}${digitado !== null ? ' <span style="color:#d97706; font-size:11px;">●</span>' : ""}</span>
-      <input type="number" inputmode="numeric" min="0" value="${esc(valor)}" placeholder="0"
-        onfocus="S._rdDigitando=true" onblur="S._rdDigitando=false"
-        oninput="S._rdValores[${JSON.stringify(nome).replace(/"/g, "&quot;")}]=this.value; rdAtualizarLinha(${idx}, this.value)"
-        style="width:96px; padding:9px 8px; border:1px solid #d6d3d1; border-radius:8px; font-size:16px; text-align:right;"/>
-      <span id="rdStatus-${idx}" style="width:84px; text-align:right; font-size:12px; font-weight:700; color:${cor};">${status}</span>
-    </div>`;
-  });
-  html += `<datalist id="listaColabRend">${S.colaboradores.map((c) => `<option value="${esc(c.nome)}">`).join("")}</datalist>
-    <div style="display:flex; gap:6px; margin:10px 0 6px;">
-      <input type="text" list="listaColabRend" placeholder="+ outro colaborador (nome)" value="${esc(S._rdNovoNome)}" oninput="S._rdNovoNome=this.value"
-        style="flex:1; min-width:0; padding:9px 10px; border:1px solid #d6d3d1; border-radius:8px; font-size:14px;"/>
-      <button class="btn ghost" style="width:auto;" onclick="adicionarNomeRendDescasca()">Adicionar</button>
+  const colabs = S.colaboradores.slice().sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));
+  html += `<div class="grid grid-2" style="margin-bottom:8px;">
+      <select id="rdNome" style="padding:9px 9px; border:1px solid #d6d3d1; border-radius:8px; font-size:14px;">
+        <option value="">Selecione o colaborador…</option>
+        ${colabs.map((c) => `<option value="${esc(c.nome)}">${esc(c.nome)}</option>`).join("")}
+      </select>
+      <input type="number" inputmode="numeric" id="rdQtd" placeholder="Frutos selecionados" style="padding:9px 9px; border:1px solid #d6d3d1; border-radius:8px; font-size:14px;"/>
     </div>
-    ${S._rdMostrarTodos ? "" : `<button class="btn ghost" style="width:auto; font-size:12px; padding:5px 10px; margin-bottom:8px;" onclick="S._rdMostrarTodos=true; renderRendimento();">👥 Mostrar todos os cadastrados</button>`}
-    <button id="rdBtnSalvar" class="btn" style="margin-top:4px;" onclick="salvarRendDescasca()">💾 Salvar dia${pendentes ? ` (${pendentes} alteraç${pendentes > 1 ? "ões" : "ão"})` : ""}</button>
-    ${R.pessoas ? `<button class="btn ghost" style="margin-top:8px; color:#128C7E; border:1px solid #128C7E;" onclick="compartilharRendDescasca()">📲 Enviar rendimento do dia</button>` : ""}`;
+    <button class="btn" onclick="adicionarRendDescasca()">➕ Adicionar</button>
+    ${!colabs.length ? `<div class="muted" style="font-size:11.5px; margin-top:6px;">Nenhum colaborador cadastrado — cadastra em Configurações.</div>` : ""}`;
+  if (R.lista.length) {
+    html += `<div style="margin-top:12px;">`;
+    R.lista.forEach((r) => {
+      const q = Number(r.quantidade) || 0, pct = meta > 0 ? q / meta : 0;
+      const cor = pct >= 1 ? "#16a34a" : pct >= 0.85 ? "#d97706" : "#dc2626";
+      html += `<div class="list-row" style="padding:7px 0;">
+        <span style="font-size:13.5px;"><b>${esc(r.colaborador)}</b> — ${fmt(q, 0)} frutos
+          <span style="font-weight:700; color:${cor}; font-size:12px;">${pct >= 1 ? `✅ ${fmtPct(pct)}` : `· faltou ${fmt(meta - q, 0)}`}</span></span>
+        <button class="x-btn" onclick="removerRendDescasca('${r.id}')">✕</button>
+      </div>`;
+    });
+    html += `</div>
+      <button class="btn ghost" style="margin-top:10px; color:#128C7E; border:1px solid #128C7E;" onclick="compartilharRendDescasca()">📲 Enviar rendimento do dia</button>`;
+  } else {
+    html += `<div class="muted" style="font-size:12.5px; margin-top:10px;">Nenhum lançamento em ${brDate(dia)}.</div>`;
+  }
 
   // últimos 7 dias
   const ult = [];
@@ -7516,6 +7513,7 @@ window.rdAtualizarLinha = function (idx, valor) {
   if (b) b.textContent = `💾 Salvar dia${n ? ` (${n} alteraç${n > 1 ? "ões" : "ão"})` : ""}`;
 };
 function confirmarDescarteRd(seguir) {
+  S._rdValores = {};
   if (!Object.keys(S._rdValores).length) { seguir(); return; }
   confirmarAcao("Tem número digitado que ainda não foi salvo. Sair desse dia sem salvar?", () => { S._rdValores = {}; seguir(); });
 }
@@ -7541,6 +7539,37 @@ window.mudarMetaRendDescasca = function () {
     S.configRendDescasca = { ...S.configRendDescasca, meta: n };
     setDoc(doc(db, "configuracoes", "rendimentoDescasca"), { meta: n, atualizadoEm: new Date().toISOString() })
       .catch((e) => { console.error(e); alert("Não consegui salvar a meta agora. Tenta de novo."); });
+    renderRendimento();
+  });
+};
+// Adiciona o rendimento de um colaborador no dia. Se ele já tem lançamento nesse dia, soma.
+window.adicionarRendDescasca = function () {
+  const dia = S._rdDia;
+  const nome = (document.getElementById("rdNome") || {}).value || "";
+  const q = Math.round(Number(((document.getElementById("rdQtd") || {}).value || "").replace(",", ".")) || 0);
+  if (!nome) { avisar("Escolhe o colaborador."); return; }
+  if (!(q > 0)) { avisar("Coloca a quantidade de frutos selecionados."); return; }
+  const id = chaveRendDescasca(dia, nome);
+  const antes = S.rendDescasca.filter((r) => r.data === dia && String(r.colaborador).toLowerCase() === nome.toLowerCase());
+  const jaTinha = antes.reduce((s, r) => s + (Number(r.quantidade) || 0), 0);
+  const total = jaTinha + q;
+  marcarSalvando("rendDescasca");
+  const ops = antes.filter((r) => r.id !== id).map((r) => deleteDoc(doc(db, "rendimentoDescasca", r.id)));
+  const dados = { data: dia, colaborador: nome, quantidade: total, atualizadoEm: new Date().toISOString() };
+  S.rendDescasca = S.rendDescasca.filter((r) => !antes.includes(r)).concat([{ id, ...dados }]);
+  ops.push(setDoc(doc(db, "rendimentoDescasca", id), dados));
+  Promise.all(ops).then(() => { if (navigator.onLine) setSaveStatus("rendDescasca", "saved"); }).catch((e) => tratarErroSalvamento("rendDescasca", e));
+  renderRendimento();
+  const meta = metaDescascaDia();
+  avisar(`${jaTinha ? `Somado ao que já tinha (${fmt(jaTinha, 0)}). ` : ""}${nome}: ${fmt(total, 0)} frutos — ${total >= meta ? "✅ bateu a meta!" : `faltou ${fmt(meta - total, 0)} pra meta.`}`);
+};
+window.removerRendDescasca = function (id) {
+  const r = S.rendDescasca.find((x) => x.id === id);
+  if (!r) return;
+  confirmarAcao(`Tirar o lançamento de ${r.colaborador} (${fmt(Number(r.quantidade) || 0, 0)} frutos) em ${brDate(r.data)}?`, () => {
+    marcarSalvando("rendDescasca");
+    S.rendDescasca = S.rendDescasca.filter((x) => x.id !== id);
+    deleteDoc(doc(db, "rendimentoDescasca", id)).then(() => { if (navigator.onLine) setSaveStatus("rendDescasca", "saved"); }).catch((e) => tratarErroSalvamento("rendDescasca", e));
     renderRendimento();
   });
 };

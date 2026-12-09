@@ -265,7 +265,7 @@
       <button class="btn-tema" id="btnTema" onclick="alternarTema()" title="Trocar tema">☀️</button>
     </div>
     <div class="header-linha2">
-      <span style="font-size:9px; color:#a7f3d0; opacity:.8;">v165</span>
+      <span style="font-size:9px; color:#a7f3d0; opacity:.8;">v166</span>
       <div class="spacer"></div>
       <span id="backupPill" class="backup-pill"></span>
       <button class="btn-export" onclick="abrirMenuExcel()">⬇️ Excel</button>
@@ -417,7 +417,7 @@ window.__state = {
 const S = window.__state;
 window.S = S; // necessário para os campos de formulário (oninput="S...") funcionarem
 
-const APP_VERSAO = "v165"; // mudar junto com o número do cabeçalho a cada atualização
+const APP_VERSAO = "v166"; // mudar junto com o número do cabeçalho a cada atualização
 const TALHOES = ["A3A4", "B3B4", "C1C2", "C3C4", "D1", "D2", "D3", "D4"];
 const SETORES_ORIGEM_VERDE = [...TALHOES, "D1D2", "D3D4"]; // origem da carga verde: setores soltos (cargas antigas) e os pares atuais
 
@@ -1275,7 +1275,6 @@ function renderCargaCard(carga, linhasCalc, totalEstocado, totalCarregado, total
         </div>
         <div class="grid grid-2" style="margin-bottom:8px;">
           <label class="field" style="gap:2px;"><span style="font-size:10.5px;">Data do trabalho</span><input type="date" id="descascaDataInput-${carga.id}" value="${esc((S._dataDescascaManual && S._dataDescascaManual[carga.id]) || todayISO())}" oninput="if(!S._dataDescascaManual) S._dataDescascaManual={}; S._dataDescascaManual['${carga.id}']=this.value;" style="padding:7px 9px; border:1px solid #d6d3d1; border-radius:8px; font-size:13px;"/></label>
-          <label class="field" style="gap:2px;"><span style="font-size:10.5px;">Peso (kg) — se pesou</span><input type="number" inputmode="decimal" id="descascaKgInput-${carga.id}" placeholder="opcional" style="padding:7px 9px; border:1px solid #d6d3d1; border-radius:8px; font-size:13px;"/></label>
         </div>
         <button class="btn ghost" style="width:auto;" onclick="adicionarDescascaManual('${carga.id}')">➕ Adicionar</button>`;
 
@@ -4338,7 +4337,7 @@ function renderMaquinaManualHTML(carga) {
         ${linha("🙌", "Manual", m.manU, m.manKg, m.pctManU, m.pctManKg, "#292524")}
         <tr style="background:#fafaf9;"><td style="text-align:left; font-weight:800;">Total (bags)</td><td style="font-weight:800;">${fmt(m.totU, 0)}</td><td></td><td style="font-weight:800;">${fmt(m.totKg, 0)}</td><td></td></tr>
       </tbody></table></div>
-      <div class="muted" style="font-size:10.5px; margin-top:6px;">Máquina = total dos bags − descasca manual.${m.estimado ? ` Peso manual ${m.semPesoMedio ? "sem estimativa (faltam bags com quantidade e peso)" : `estimado pelo peso médio da carga (${m.kgFruto ? m.kgFruto.toFixed(3).replace(".", ",") : "—"} kg/fruto) onde não foi lançado o kg`}.` : " Peso manual pelo kg lançado."}</div>
+      <div class="muted" style="font-size:10.5px; margin-top:6px;">Máquina = total dos bags − descasca manual.${m.estimado ? ` Peso manual ${m.semPesoMedio ? "sem estimativa (faltam bags com quantidade e peso)" : `estimado pelo peso médio da carga (${m.kgFruto ? m.kgFruto.toFixed(3).replace(".", ",") : "—"} kg/fruto)`}.` : " Peso manual pelo kg lançado."}</div>
       ${m.inconsistente ? `<div style="font-size:12px; color:#dc2626; font-weight:700; margin-top:6px;">⚠️ A descasca manual (${fmt(m.manU, 0)}) está maior que o total dos bags (${fmt(m.totU, 0)}). Confere os lançamentos.</div>` : ""}
     </div>`;
 }

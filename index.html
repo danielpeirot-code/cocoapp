@@ -265,7 +265,7 @@
       <button class="btn-tema" id="btnTema" onclick="alternarTema()" title="Trocar tema">☀️</button>
     </div>
     <div class="header-linha2">
-      <span style="font-size:9px; color:#a7f3d0; opacity:.8;">v166</span>
+      <span style="font-size:9px; color:#a7f3d0; opacity:.8;">v167</span>
       <div class="spacer"></div>
       <span id="backupPill" class="backup-pill"></span>
       <button class="btn-export" onclick="abrirMenuExcel()">⬇️ Excel</button>
@@ -417,7 +417,7 @@ window.__state = {
 const S = window.__state;
 window.S = S; // necessário para os campos de formulário (oninput="S...") funcionarem
 
-const APP_VERSAO = "v166"; // mudar junto com o número do cabeçalho a cada atualização
+const APP_VERSAO = "v167"; // mudar junto com o número do cabeçalho a cada atualização
 const TALHOES = ["A3A4", "B3B4", "C1C2", "C3C4", "D1", "D2", "D3", "D4"];
 const SETORES_ORIGEM_VERDE = [...TALHOES, "D1D2", "D3D4"]; // origem da carga verde: setores soltos (cargas antigas) e os pares atuais
 
@@ -4317,7 +4317,21 @@ function calcMaquinaManual(carga) {
   const manKg = manKgPesado + (kgFruto ? uSemKg * kgFruto : 0);
   const estimado = uSemKg > 0;
   const maqU = totU - manU, maqKg = totKg - manKg;
-  return { totU, totKg, kgFruto, manU, manKg, estimado, semPesoMedio: uSemKg > 0 && !kgFruto, maqU, maqKg,
+  // Por dia: bags pela data da descasca, manual pela data do trabalho. Máquina do dia = bags do dia − manual do dia.
+  const porDia = {};
+  const dd = (d) => porDia[d] || (porDia[d] = { dia: d, totU: 0, totKg: 0, manU: 0, manKgPesado: 0, manUSemKg: 0 });
+  bags.forEach((b) => { const d = String(b.dataDescasca || "").slice(0, 10) || "sem data"; const o = dd(d); o.totU += Number(b.coco1) || 0; o.totKg += Number(b.estocado1) || 0; });
+  lista.forEach((x) => { const d = String(x.data || carga.data || "").slice(0, 10) || "sem data"; const o = dd(d); o.manU += Number(x.quantidade) || 0; if (Number(x.kg) > 0) o.manKgPesado += Number(x.kg); else o.manUSemKg += Number(x.quantidade) || 0; });
+  const dias = Object.values(porDia).sort((a, b) => a.dia.localeCompare(b.dia)).map((o) => {
+    const manKgD = o.manKgPesado + (kgFruto ? o.manUSemKg * kgFruto : 0);
+    return { ...o, manKg: manKgD, maqU: o.totU - o.manU, maqKg: o.totKg - manKgD };
+  });
+  const diasMaquina = dias.filter((o) => o.maqU > 0).length;
+  const diasManual = dias.filter((o) => o.manU > 0).length;
+  const ajusteNegativo = dias.some((o) => o.maqU < 0);
+  return { dias, diasMaquina, diasManual, ajusteNegativo,
+    mediaMaqDia: diasMaquina ? Math.max(0, maqU) / diasMaquina : null, mediaManDia: diasManual ? manU / diasManual : null,
+    totU, totKg, kgFruto, manU, manKg, estimado, semPesoMedio: uSemKg > 0 && !kgFruto, maqU, maqKg,
     pctManU: totU > 0 ? manU / totU : null, pctMaqU: totU > 0 ? maqU / totU : null,
     pctManKg: totKg > 0 ? manKg / totKg : null, pctMaqKg: totKg > 0 ? maqKg / totKg : null,
     inconsistente: manU > totU };
@@ -4337,6 +4351,17 @@ function renderMaquinaManualHTML(carga) {
         ${linha("🙌", "Manual", m.manU, m.manKg, m.pctManU, m.pctManKg, "#292524")}
         <tr style="background:#fafaf9;"><td style="text-align:left; font-weight:800;">Total (bags)</td><td style="font-weight:800;">${fmt(m.totU, 0)}</td><td></td><td style="font-weight:800;">${fmt(m.totKg, 0)}</td><td></td></tr>
       </tbody></table></div>
+      <div class="grid grid-2" style="gap:8px; margin-top:10px;">
+        <div class="stat-box"><div class="lbl">⚙️ Dias de máquina</div><div class="val">${m.diasMaquina}</div><div class="muted" style="font-size:11px;">${m.mediaMaqDia !== null ? `média ${fmt(m.mediaMaqDia, 0)} un./dia` : "—"}</div></div>
+        <div class="stat-box"><div class="lbl">🙌 Dias de manual</div><div class="val">${m.diasManual}</div><div class="muted" style="font-size:11px;">${m.mediaManDia !== null ? `média ${fmt(m.mediaManDia, 0)} un./dia` : "—"}</div></div>
+      </div>
+      ${m.dias.length ? `<div style="font-size:12px; font-weight:700; margin:12px 0 4px;">Dia a dia</div>
+      <div class="tbl-wrap"><table class="tbl" style="min-width:320px;"><thead><tr><th style="text-align:left;">Dia</th><th>⚙️ Máquina</th><th>🙌 Manual</th><th>Total</th><th>kg</th></tr></thead><tbody>
+        ${m.dias.map((o) => `<tr><td style="text-align:left; font-weight:600;">${o.dia === "sem data" ? "sem data" : `${DIAS_CURTOS[new Date(o.dia + "T00:00:00").getDay()]} ${brDate(o.dia).slice(0, 5)}`}</td>
+          <td style="${o.maqU < 0 ? "color:#dc2626;" : ""}">${o.maqU ? fmt(o.maqU, 0) : "—"}</td><td>${o.manU ? fmt(o.manU, 0) : "—"}</td>
+          <td style="font-weight:700;">${o.totU ? fmt(o.totU, 0) : "—"}</td><td>${o.totKg ? fmt(o.totKg, 0) : "—"}</td></tr>`).join("")}
+      </tbody></table></div>
+      ${m.ajusteNegativo ? `<div style="font-size:11px; color:#dc2626; margin-top:4px;">Número em vermelho: nesse dia a descasca manual lançada foi maior que os bags do dia (o coco manual entrou no bag em outro dia, ou a data está diferente).</div>` : ""}` : ""}
       <div class="muted" style="font-size:10.5px; margin-top:6px;">Máquina = total dos bags − descasca manual.${m.estimado ? ` Peso manual ${m.semPesoMedio ? "sem estimativa (faltam bags com quantidade e peso)" : `estimado pelo peso médio da carga (${m.kgFruto ? m.kgFruto.toFixed(3).replace(".", ",") : "—"} kg/fruto)`}.` : " Peso manual pelo kg lançado."}</div>
       ${m.inconsistente ? `<div style="font-size:12px; color:#dc2626; font-weight:700; margin-top:6px;">⚠️ A descasca manual (${fmt(m.manU, 0)}) está maior que o total dos bags (${fmt(m.totU, 0)}). Confere os lançamentos.</div>` : ""}
     </div>`;
@@ -9944,13 +9969,21 @@ function montarRelatorioProducao(p) {
       "Total (unid)": m.totU, "Total (kg)": r2(m.totKg),
       "Máquina (unid)": m.maqU, "Máquina (kg)": r2(m.maqKg), "Máquina % unid": m.pctMaqU === null ? "" : Math.round(m.pctMaqU * 1000) / 10,
       "Manual (unid)": m.manU, "Manual (kg)": r2(m.manKg), "Manual % unid": m.pctManU === null ? "" : Math.round(m.pctManU * 1000) / 10,
+      "Dias de máquina": m.diasMaquina, "Dias de manual": m.diasManual,
+      "Máquina média/dia (unid)": m.mediaMaqDia === null ? "" : Math.round(m.mediaMaqDia), "Manual média/dia (unid)": m.mediaManDia === null ? "" : Math.round(m.mediaManDia),
       "Peso manual": m.estimado ? "estimado pelo peso médio" : "pesado" }));
+  const detMaqManDia = [];
+  ordenarCargasPorNumero(S.cargas.filter((c) => dentroPeriodoExcel(c.data, p))).reverse().forEach((c) => {
+    calcMaquinaManual(c).dias.forEach((o) => detMaqManDia.push({ "Nº Carga": c.numero, "Data": o.dia === "sem data" ? "sem data" : brDate(o.dia),
+      "Dia": o.dia === "sem data" ? "" : nomeDia(o.dia), "Máquina (unid)": o.maqU, "Máquina (kg)": r2(o.maqKg), "Manual (unid)": o.manU, "Manual (kg)": r2(o.manKg),
+      "Total (unid)": o.totU, "Total (kg)": r2(o.totKg) }));
+  });
   const metaRD = metaDescascaDia();
   const detRendDescasca = S.rendDescasca.filter((r) => Number(r.quantidade) > 0 && dentroPeriodoExcel(r.data, p))
     .sort((a, b) => String(a.data).localeCompare(String(b.data)) || String(a.colaborador).localeCompare(String(b.colaborador), "pt-BR"))
     .map((r) => ({ "Data": brDate(r.data), "Dia": nomeDia(r.data), "Colaborador": r.colaborador, "Frutos selecionados": Number(r.quantidade) || 0,
       "Meta": metaRD, "% da meta": Math.round((Number(r.quantidade) || 0) / metaRD * 100) + "%", "Bateu a meta": Number(r.quantidade) >= metaRD ? "Sim" : "Não" }));
-  return { resumo, linhasDia, linhasSetor, linhasDS, detBags, detVerde, detContagem, detManual, detRendDescasca, detMaqMan };
+  return { resumo, linhasDia, linhasSetor, linhasDS, detBags, detVerde, detContagem, detManual, detRendDescasca, detMaqMan, detMaqManDia };
 }
 window.montarRelatorioProducao = montarRelatorioProducao;
 
@@ -9974,6 +10007,7 @@ window.exportarRelatorioProducao = function () {
   XLSX.utils.book_append_sheet(wb, folha(R.detVerde), "Verde - cargas");
   XLSX.utils.book_append_sheet(wb, folha(R.detContagem), "Contagem");
   XLSX.utils.book_append_sheet(wb, folha(R.detMaqMan), "Máquina x Manual");
+  XLSX.utils.book_append_sheet(wb, folha(R.detMaqManDia), "Máquina x Manual por dia");
   XLSX.utils.book_append_sheet(wb, folha(R.detManual), "Descasca manual");
   XLSX.utils.book_append_sheet(wb, folha(R.detRendDescasca), "Descasca por colaborador");
   const sufixo = p.de || p.ate ? `${p.de || "inicio"}_a_${p.ate || todayISO()}` : "tudo";

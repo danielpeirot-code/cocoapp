@@ -265,7 +265,7 @@
       <button class="btn-tema" id="btnTema" onclick="alternarTema()" title="Trocar tema">☀️</button>
     </div>
     <div class="header-linha2">
-      <span style="font-size:9px; color:#a7f3d0; opacity:.8;">v167</span>
+      <span style="font-size:9px; color:#a7f3d0; opacity:.8;">v168</span>
       <div class="spacer"></div>
       <span id="backupPill" class="backup-pill"></span>
       <button class="btn-export" onclick="abrirMenuExcel()">⬇️ Excel</button>
@@ -417,7 +417,7 @@ window.__state = {
 const S = window.__state;
 window.S = S; // necessário para os campos de formulário (oninput="S...") funcionarem
 
-const APP_VERSAO = "v167"; // mudar junto com o número do cabeçalho a cada atualização
+const APP_VERSAO = "v168"; // mudar junto com o número do cabeçalho a cada atualização
 const TALHOES = ["A3A4", "B3B4", "C1C2", "C3C4", "D1", "D2", "D3", "D4"];
 const SETORES_ORIGEM_VERDE = [...TALHOES, "D1D2", "D3D4"]; // origem da carga verde: setores soltos (cargas antigas) e os pares atuais
 
@@ -2608,6 +2608,15 @@ function calcDescascaDoDia(dia) {
     porRomaneio: Object.values(romMapa).map((r) => { const c = S.cargas.find((x) => x.id === r.cargaId); return { ...r, numero: c ? c.numero : null, arquivada: !!(c && c.status === "arquivada") }; })
       .sort((a, b) => (Number(a.numero) || 0) - (Number(b.numero) || 0)),
     semDados: bags.filter((b) => !(Number(b.coco1) > 0) || !(Number(b.estocado1) > 0)).length,
+    ...(() => {
+      // Máquina × manual do DIA (todas as cargas): manual = descasca manual lançada com essa data.
+      let manU = 0;
+      S.cargas.forEach((c) => (c.descascaManual || []).forEach((x) => { if (String(x.data || c.data || "").slice(0, 10) === dia) manU += Number(x.quantidade) || 0; }));
+      const cocos = porSetor.reduce((x, o) => x + o.cocos, 0), kg = porSetor.reduce((x, o) => x + o.kg, 0);
+      const kgf = cocosV > 0 ? kgV / cocosV : null;
+      const manKg = kgf ? manU * kgf : 0;
+      return { manU, manKg, maqU: cocos - manU, maqKg: kg - manKg };
+    })(),
     lista: bags.map((b) => { const c = S.cargas.find((x) => x.id === b.cargaId); return { ...b, numeroCarga: c ? c.numero : null, arquivada: !!(c && c.status === "arquivada") }; })
       .sort((a, b) => (Number(a.numeroCarga) || 0) - (Number(b.numeroCarga) || 0) || (Number(a.idBag) || 0) - (Number(b.idBag) || 0)),
   };
@@ -2644,6 +2653,7 @@ window.compartilharDescascaDia = function () {
   const kgf = (v) => v.toFixed(3).replace(".", ",");
   const L = [`🥥 *Descasca do dia — ${brDate(dia)}*`, `Total: ${dd.bags} bag${dd.bags > 1 ? "s" : ""} · ${fmt(dd.cocos, 0)} cocos · ${fmt(dd.kg, 0)} kg`];
   if (dd.kgPorFruto) L.push(`Média: ${kgf(dd.kgPorFruto)} kg/fruto`);
+  L.push(`⚙️ Máquina: ${fmt(dd.maqU, 0)} cocos · ${fmt(dd.maqKg, 0)} kg`, `🙌 Manual: ${fmt(dd.manU, 0)} cocos · ${fmt(dd.manKg, 0)} kg (estimado)`);
   dd.porSetor.forEach((o) => L.push(`• ${o.setor}: ${o.bags} bag${o.bags > 1 ? "s" : ""} · ${fmt(o.cocos, 0)} cocos · ${fmt(o.kg, 0)} kg`));
   if (dd.porRomaneio.length) {
     L.push("", "Por romaneio:");
@@ -2700,6 +2710,11 @@ function renderDescascaDiaHTML() {
       <div class="tbl-wrap"><table class="tbl" style="min-width:300px;"><thead><tr><th style="text-align:left;">Setor</th><th>Bags</th><th>Cocos</th><th>kg</th><th>kg/fruto</th></tr></thead><tbody>
         ${dd.porSetor.map((o) => `<tr><td style="text-align:left; font-weight:700;">${esc(o.setor)}</td><td>${o.bags}</td><td>${fmt(o.cocos, 0)}</td><td style="font-weight:700;">${fmt(o.kg, 0)}</td><td>${kgf(o.kgPorFruto)}</td></tr>`).join("")}
       </tbody></table></div>
+      <div class="grid grid-2" style="gap:8px; margin:10px 0 4px;">
+        <div class="stat-box"><div class="lbl">⚙️ Máquina</div><div class="val">${fmt(dd.maqU, 0)}</div><div class="muted" style="font-size:11px;">${fmt(dd.maqKg, 0)} kg</div></div>
+        <div class="stat-box"><div class="lbl">🙌 Manual</div><div class="val">${fmt(dd.manU, 0)}</div><div class="muted" style="font-size:11px;">${fmt(dd.manKg, 0)} kg (estimado)</div></div>
+      </div>
+      ${dd.maqU < 0 ? `<div style="font-size:11px; color:#dc2626;">A descasca manual lançada nesse dia é maior que os bags do dia — confere as datas.</div>` : ""}
       <div style="font-size:12px; font-weight:700; margin:12px 0 4px;">Por romaneio</div>
       ${dd.porRomaneio.map((r) => `<div style="display:flex; justify-content:space-between; gap:8px; font-size:13px; padding:5px 0; border-bottom:1px dashed #e7e5e4;"><span><b>${r.numero !== null ? "Romaneio Nº " + esc(r.numero) : "Sem romaneio"}</b>${r.arquivada ? ' <span class="muted" style="font-size:11px;">(arquivado)</span>' : ""}</span><span>${r.bags} bag${r.bags > 1 ? "s" : ""} · ${fmt(r.cocos, 0)} cocos · <b>${fmt(r.kg, 0)} kg</b></span></div>`).join("")}
       <div style="font-size:12px; font-weight:700; margin:12px 0 4px;">Bags deste dia (toque pra abrir)</div>
@@ -2713,10 +2728,11 @@ function renderDescascaDiaHTML() {
       <div style="margin-top:10px;"><button class="btn ghost" style="width:auto; color:#128C7E; border:1px solid #128C7E;" onclick="compartilharDescascaDia()">📲 Enviar descasca do dia</button></div>`;
   }
   html += `<div style="font-size:12px; font-weight:700; margin:14px 0 6px;">Últimos 7 dias (toque num dia pra ver)</div>
-    <div class="tbl-wrap"><table class="tbl" style="min-width:300px;"><thead><tr><th style="text-align:left;">Dia</th><th>Bags</th><th>Cocos</th><th>kg</th></tr></thead><tbody>
+    <div class="tbl-wrap"><table class="tbl" style="min-width:340px;"><thead><tr><th style="text-align:left;">Dia</th><th>Bags</th><th>Cocos</th><th>kg</th><th>⚙️ Máq.</th><th>🙌 Man.</th></tr></thead><tbody>
       ${ultimos.slice().reverse().map((u) => `<tr onclick="escolherDiaDescasca('${u.dia}')" style="cursor:pointer; ${u.dia === dia ? "background:#ecfdf5;" : ""}">
         <td style="text-align:left; font-weight:${u.dia === dia ? 800 : 600};">${DIAS_CURTOS[new Date(u.dia + "T00:00:00").getDay()]} ${brDate(u.dia).slice(0, 5)}</td>
-        <td>${u.bags || "—"}</td><td>${u.bags ? fmt(u.cocos, 0) : "—"}</td><td style="font-weight:700;">${u.bags ? fmt(u.kg, 0) : "—"}</td></tr>`).join("")}
+        <td>${u.bags || "—"}</td><td>${u.bags ? fmt(u.cocos, 0) : "—"}</td><td style="font-weight:700;">${u.bags ? fmt(u.kg, 0) : "—"}</td>
+        <td>${u.bags || u.manU ? fmt(u.maqU, 0) : "—"}</td><td>${u.manU ? fmt(u.manU, 0) : "—"}</td></tr>`).join("")}
     </tbody></table></div>
   </div>`;
   return html;
@@ -4362,7 +4378,7 @@ function renderMaquinaManualHTML(carga) {
           <td style="font-weight:700;">${o.totU ? fmt(o.totU, 0) : "—"}</td><td>${o.totKg ? fmt(o.totKg, 0) : "—"}</td></tr>`).join("")}
       </tbody></table></div>
       ${m.ajusteNegativo ? `<div style="font-size:11px; color:#dc2626; margin-top:4px;">Número em vermelho: nesse dia a descasca manual lançada foi maior que os bags do dia (o coco manual entrou no bag em outro dia, ou a data está diferente).</div>` : ""}` : ""}
-      <div class="muted" style="font-size:10.5px; margin-top:6px;">Máquina = total dos bags − descasca manual.${m.estimado ? ` Peso manual ${m.semPesoMedio ? "sem estimativa (faltam bags com quantidade e peso)" : `estimado pelo peso médio da carga (${m.kgFruto ? m.kgFruto.toFixed(3).replace(".", ",") : "—"} kg/fruto)`}.` : " Peso manual pelo kg lançado."}</div>
+      <div class="muted" style="font-size:10.5px; margin-top:6px;">Aqui conta só os bags <b>desta carga</b>. A "Descasca do dia" lá em cima soma os bags de <b>todas</b> as cargas daquele dia — por isso os números podem ser diferentes. Máquina = total dos bags − descasca manual.${m.estimado ? ` Peso manual ${m.semPesoMedio ? "sem estimativa (faltam bags com quantidade e peso)" : `estimado pelo peso médio da carga (${m.kgFruto ? m.kgFruto.toFixed(3).replace(".", ",") : "—"} kg/fruto)`}.` : " Peso manual pelo kg lançado."}</div>
       ${m.inconsistente ? `<div style="font-size:12px; color:#dc2626; font-weight:700; margin-top:6px;">⚠️ A descasca manual (${fmt(m.manU, 0)}) está maior que o total dos bags (${fmt(m.totU, 0)}). Confere os lançamentos.</div>` : ""}
     </div>`;
 }
